@@ -252,6 +252,7 @@ def _parse_balance(body: Mapping[str, Any]) -> BalanceRequest:
         currency=_require_currency(body),
         game_id=_require_string(body, "game_id"),
         session_id=_optional_string(body, "session_id"),
+        session_payload=_optional_string(body, "session_payload"),
     )
 
 
@@ -279,6 +280,7 @@ def _parse_bet_win(body: Mapping[str, Any]) -> BetWinRequest:
         finished=bool(body.get("finished", False)),
         transactions=transactions,
         session_id=_optional_string(body, "session_id"),
+        session_payload=_optional_string(body, "session_payload"),
     )
 
 
@@ -309,6 +311,7 @@ def _parse_rollback(body: Mapping[str, Any]) -> RollbackRequest:
         finished=bool(body.get("finished", False)),
         transactions=transactions,
         session_id=_optional_string(body, "session_id"),
+        session_payload=_optional_string(body, "session_payload"),
     )
 
 
@@ -318,6 +321,7 @@ def _parse_finish(body: Mapping[str, Any]) -> FinishRequest:
         currency=_require_currency(body),
         round_id=_require_string(body, "round_id"),
         session_id=_optional_string(body, "session_id"),
+        session_payload=_optional_string(body, "session_payload"),
     )
 
 

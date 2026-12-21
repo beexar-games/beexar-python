@@ -58,6 +58,8 @@ class BalanceRequest:
     currency: str
     game_id: str
     session_id: Optional[str] = None
+    #: Echo of the launch request's ``session_payload``; ``None`` when the launch sent none.
+    session_payload: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,8 @@ class BetWinRequest:
     #: In request order. Apply them in this order, atomically.
     transactions: List[BetWinTransaction]
     session_id: Optional[str] = None
+    #: Echo of the launch request's ``session_payload``; ``None`` when the launch sent none.
+    session_payload: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -128,6 +132,8 @@ class RollbackRequest:
     finished: bool
     transactions: List[RollbackTransaction]
     session_id: Optional[str] = None
+    #: Echo of the launch request's ``session_payload``; ``None`` when the launch sent none.
+    session_payload: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -151,6 +157,8 @@ class FinishRequest:
     round_id: str
     #: ``/finish`` carries no ``game_id``.
     session_id: Optional[str] = None
+    #: Echo of the launch request's ``session_payload``; ``None`` when the launch sent none.
+    session_payload: Optional[str] = None
 
 
 @dataclass(frozen=True)

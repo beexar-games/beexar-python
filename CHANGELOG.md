@@ -4,6 +4,24 @@ All notable changes to `beexar`. The version is shared across the Beexar SDKs
 for Node, PHP, Go and Python — the same number always means the same contract
 snapshot.
 
+## 1.3.0 — 2026-12-21
+
+The launch's `session_payload` comes back in four wallet callbacks. Additions
+only: a handler that does not read it runs unchanged.
+
+- `BalanceRequest`, `BetWinRequest`, `RollbackRequest` and `FinishRequest`
+  gain `session_payload: Optional[str]`: the `session_payload` of the launch
+  that opened the session, unchanged, `None` when the launch sent none.
+  `FreespinsFinishRequest` never carries it: an issue outlives any one
+  session.
+- The reference wallet in `examples/` serves the Integration Test Game as it
+  comes: `opening_balance=` opens an account it has not seen, in the
+  callback's currency, and
+  `BEEXAR_FREESPINS_ISSUE=<issue_id>:<player>:<currency>` records an issue for
+  the freespins test.
+- Conformance case `0034`: a request that carries `session_payload` is served
+  like any other.
+
 ## 1.2.0 — 2026-10-23
 
 Operator freespins, the SoftSwiss Freespins API one to one. Additions only: a

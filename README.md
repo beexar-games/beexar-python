@@ -62,10 +62,10 @@ class Wallet:
                     continue
                 if self.is_rolled_back(t.id_provider):
                     raise WalletError.already_rolled_back()
-                if t.type == "bet" and self.balance().compare(t.amount) < 0:
-                    raise WalletError.insufficient_funds(self.balance())
+                if t.type == "bet" and self.current_balance().compare(t.amount) < 0:
+                    raise WalletError.insufficient_funds(self.current_balance())
                 results.append(BetWinTransactionResult(t.id_provider, self.apply(t)))
-            return BetWinResult(self.round_id(request.round_id), self.balance(), results)
+            return BetWinResult(self.round_id(request.round_id), self.current_balance(), results)
 
     # … balance(), rollback(), finish()
 
@@ -88,7 +88,8 @@ application = asgi_app(server)   # bare ASGI
 Then point the four callback URLs in the backoffice at
 `https://your-host/wallet/{balance,betwin,rollback,finish}` and run the
 [Integration Test Game](https://docs.beexar.com/guides/testing/) — 29 scenarios
-against your implementation.
+against your implementation, launched with `game: "integration-test"` while
+your casino is in test mode.
 
 A complete, correct wallet you can read in one sitting:
 [`examples/inmemory_wallet.py`](./examples/inmemory_wallet.py). A runnable
@@ -139,7 +140,8 @@ raise WalletError.invalid_player()                     # 400 / api_code 101
 Codes 100, 105 and 106 **must** carry the player's balance, so those
 constructors take it as a required argument — there is no way to build one
 without it. Anything else you raise becomes an opaque 500 and your message never
-leaves the process.
+leaves the process — except a `TypeError`, which the SDK re-raises as a
+programming error.
 
 ## The boundary
 

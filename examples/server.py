@@ -4,8 +4,15 @@
 
 Point the four callback URLs in the backoffice at
 http://<host>/wallet/{balance,betwin,rollback,finish} and run the Integration
-Test Game against it. If you issue freespins, point the freespins finish URL at
-http://<host>/wallet/freespins/finish as well.
+Test Game against it: game "integration-test", while the casino is in test
+mode. The first callback for a player opens their account with 1000.00 in the
+currency it carries, so the game can be launched with any player.
+
+For the freespins test, point the freespins finish URL at
+http://<host>/wallet/freespins/finish as well, and start the server with the
+issue you are about to send, BEEXAR_FREESPINS_ISSUE=<issue_id>:<player>:<currency>
+— /freespins/finish names only the issue, so it has to be recorded before its
+result arrives.
 """
 
 from __future__ import annotations
@@ -25,7 +32,15 @@ API_SECRET = os.environ.get("BEEXAR_API_SECRET", "")
 if not API_SECRET:
     raise SystemExit("BEEXAR_API_SECRET is not set — refusing to start without a secret")
 
-WALLET = InMemoryWallet({"accounts": {"player_1": {"currency": "EUR", "balance": "1000.00"}}})
+WALLET = InMemoryWallet(opening_balance="1000.00")
+
+FREESPINS_ISSUE = os.environ.get("BEEXAR_FREESPINS_ISSUE", "")
+if FREESPINS_ISSUE:
+    PARTS = FREESPINS_ISSUE.split(":")
+    if len(PARTS) != 3 or not all(PARTS):
+        raise SystemExit("BEEXAR_FREESPINS_ISSUE must be <issue_id>:<player>:<currency>")
+    WALLET.record_freespins_issue(*PARTS)
+
 SERVER = WalletServer(WALLET, API_SECRET, on_warning=lambda message: print("beexar:", message))
 
 

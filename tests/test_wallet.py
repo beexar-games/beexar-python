@@ -142,6 +142,53 @@ def test_unknown_fields_are_tolerated() -> None:
     assert server().dispatch("/balance", body, signed(body)).status == 200
 
 
+class PayloadStubWallet(StubWallet):
+    """Records the session_payload each callback handed it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.seen: dict = {}
+
+    def balance(self, request, context):  # type: ignore[no-untyped-def]
+        self.seen["/balance"] = request.session_payload
+        return super().balance(request, context)
+
+    def bet_win(self, request, context):  # type: ignore[no-untyped-def]
+        self.seen["/betwin"] = request.session_payload
+        return super().bet_win(request, context)
+
+    def rollback(self, request, context):  # type: ignore[no-untyped-def]
+        self.seen["/rollback"] = request.session_payload
+        return super().rollback(request, context)
+
+    def finish(self, request, context):  # type: ignore[no-untyped-def]
+        self.seen["/finish"] = request.session_payload
+        return super().finish(request, context)
+
+
+def test_session_payload_reaches_the_handler_on_all_four_callbacks() -> None:
+    wallet = PayloadStubWallet()
+    srv = WalletServer(wallet, SECRET)
+    sp = b'"session_payload":"lobby=7;campaign=xmas"'
+    bodies = {
+        "/balance": b'{"account_id":"p","currency":"EUR","game_id":"d",' + sp + b"}",
+        "/betwin": b'{"account_id":"p","currency":"EUR","game_id":"d","round_id":"r",'
+        b'"transactions":[{"id_provider":"t","type":"bet","amount":"1.00"}],' + sp + b"}",
+        "/rollback": b'{"account_id":"p","currency":"EUR","game_id":"d","round_id_provider":"r",'
+        b'"transactions":[{"id_provider":"rb","type":"rollback","original_id_provider":"t"}],' + sp + b"}",
+        "/finish": b'{"account_id":"p","currency":"EUR","round_id":"r",' + sp + b"}",
+    }
+    for route, body in bodies.items():
+        out = srv.dispatch(route, body, signed(body))
+        assert out.status == 200, (route, out.body)
+        assert wallet.seen[route] == "lobby=7;campaign=xmas", route
+
+    # A launch without one leaves it None.
+    body = b'{"account_id":"p","currency":"EUR","game_id":"d"}'
+    assert srv.dispatch("/balance", body, signed(body)).status == 200
+    assert wallet.seen["/balance"] is None
+
+
 def test_unexpected_exception_leaks_nothing() -> None:
     srv = WalletServer(StubWallet(RuntimeError("connection to ledger-db-7 refused")), SECRET)
     out = srv.dispatch("/betwin", HOSTILE_BODY, signed(HOSTILE_BODY))

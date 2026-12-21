@@ -59,9 +59,14 @@ FREESPINS_FINISHED = "finished"
 class InMemoryWallet:
     """The five callbacks over four dictionaries."""
 
-    def __init__(self, state: Optional[Dict[str, Any]] = None) -> None:
+    def __init__(self, state: Optional[Dict[str, Any]] = None, opening_balance: Optional[str] = None) -> None:
         state = state or {}
         self._lock = threading.Lock()
+        # Test hook for the example server: open an account the first time a
+        # callback names it, in that callback's currency, with this balance.
+        # Without it an unknown account is refused with api_code 101, as a real
+        # wallet must.
+        self._opening_balance = None if opening_balance is None else Money.parse(opening_balance)
         self._accounts: Dict[str, Dict[str, Any]] = {}
         self._transactions: Dict[str, Dict[str, str]] = {}
         self._tombstones: set = set()
@@ -113,13 +118,13 @@ class InMemoryWallet:
 
     def balance(self, request: BalanceRequest, context: RequestContext) -> BalanceResult:
         with self._lock:
-            return BalanceResult(balance=self._account(request.account_id)["balance"])
+            return BalanceResult(balance=self._account(request.account_id, request.currency)["balance"])
 
     # --- /betwin -----------------------------------------------------------
 
     def bet_win(self, request: BetWinRequest, context: RequestContext) -> BetWinResult:
         with self._lock:
-            account = self._account(request.account_id)
+            account = self._account(request.account_id, request.currency)
             balance_before = account["balance"]
 
             # Everything is computed against a working copy first. Nothing
@@ -186,7 +191,7 @@ class InMemoryWallet:
 
     def rollback(self, request: RollbackRequest, context: RequestContext) -> RollbackResult:
         with self._lock:
-            account = self._account(request.account_id)
+            account = self._account(request.account_id, request.currency)
             running = account["balance"]
             replayed: Optional[Money] = None
             changed = False
@@ -242,7 +247,7 @@ class InMemoryWallet:
         # Nothing to settle: the round's money already moved through bet_win.
         # Answering the current balance and staying idempotent is the whole job.
         with self._lock:
-            return FinishResult(balance=self._account(request.account_id)["balance"])
+            return FinishResult(balance=self._account(request.account_id, request.currency)["balance"])
 
     # --- freespins ---------------------------------------------------------
 
@@ -297,7 +302,7 @@ class InMemoryWallet:
             # 3. Credit, and record the answer with the issue — one transaction
             #    in a real ledger, like everything else here. Zero is a valid
             #    result.
-            account = self._account(issue["account_id"])
+            account = self._account(issue["account_id"], issue["currency"])
             account["balance"] = account["balance"].add(request.amount)
             issue["status"] = FREESPINS_FINISHED
             issue["amount"] = str(request.amount)
@@ -306,8 +311,11 @@ class InMemoryWallet:
 
     # --- helpers -----------------------------------------------------------
 
-    def _account(self, account_id: str) -> Dict[str, Any]:
+    def _account(self, account_id: str, currency: str) -> Dict[str, Any]:
         account = self._accounts.get(account_id)
+        if account is None and self._opening_balance is not None:
+            account = {"currency": currency, "balance": self._opening_balance, "bet_limited": False}
+            self._accounts[account_id] = account
         if account is None:
             raise WalletError.invalid_player("unknown account {}".format(account_id))
         return account
